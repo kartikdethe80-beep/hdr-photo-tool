@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HD / HDR Photo Enhancer</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f1115;
+      color: #f3f4f6;
+      text-align: center;
+      padding: 20px;
+      margin: 0;
+    }
+    .box {
+      max-width: 720px;
+      margin: 0 auto;
+      background: #181b22;
+      padding: 20px;
+      border-radius: 14px;
+      border: 1px solid #2a2f3a;
+    }
+    h2 { margin-top: 0; font-size: 1.4rem; }
+    p.sub { color: #9ca3af; font-size: 0.92rem; margin-top: 4px; }
+    .upload-btn {
+      display: inline-block;
+      background: #2563eb;
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      margin: 10px 0;
+    }
+    input[type="file"] { display: none; }
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 16px;
+      text-align: left;
+      background: #111318;
+      padding: 14px;
+      border-radius: 10px;
+    }
+    .slider-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.95rem;
+    }
+    input[type="range"] { flex: 1; accent-color: #3b82f6; }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+      justify-content: center;
+    }
+    button {
+      padding: 11px 16px;
+      border-radius: 10px;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.95rem;
+    }
+    .btn-dl { background: #10b981; color: #06281e; }
+    .btn-reset { background: #374151; color: #f9fafb; }
+    canvas {
+      max-width: 100%;
+      height: auto;
+      border-radius: 10px;
+      margin-top: 18px;
+      background: #0b0d10;
+      border: 1px solid #262b36;
+    }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>HD / HDR फोटो एनहांसर</h2>
+    <p class="sub">फ़ोटो चुनें, HDR और शार्पनेस एडजस्ट करें, और हाई-क्वालिटी PNG सेव करें</p>
+
+    <label class="upload-btn" for="upload">फ़ोटो चुनें</label>
+    <input type="file" id="upload" accept="image/*" />
+
+    <div class="controls">
+      <div class="slider-row">
+        <label for="hdr">HDR इफेक्ट: <strong id="hdrVal">65%</strong></label>
+        <input type="range" id="hdr" min="0" max="100" value="65" />
+      </div>
+      <div class="slider-row">
+        <label for="sharp">शार्पनेस: <strong id="sharpVal">50%</strong></label>
+        <input type="range" id="sharp" min="0" max="100" value="50" />
+      </div>
+      <div class="slider-row">
+        <label for="bright">ब्राइटनेस: <strong id="brightVal">5%</strong></label>
+        <input type="range" id="bright" min="-30" max="40" value="5" />
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn-dl" id="download">HD फ़ोटो डाउनलोड करें</button>
+      <button class="btn-reset" id="reset">रीसेट</button>
+    </div>
+
+    <canvas id="canvas"></canvas>
+  </div>
+
+  <script>
+    const upload = document.getElementById('upload');
+    const hdrSlider = document.getElementById('hdr');
+    const sharpSlider = document.getElementById('sharp');
+    const brightSlider = document.getElementById('bright');
+    const hdrVal = document.getElementById('hdrVal');
+    const sharpVal = document.getElementById('sharpVal');
+    const brightVal = document.getElementById('brightVal');
+    const downloadBtn = document.getElementById('download');
+    const resetBtn = document.getElementById('reset');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    const img = new Image();
+    let hasImage = false;
+
+    upload.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        img.onload = () => {
+          hasImage = true;
+          render();
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function render() {
+      hdrVal.textContent = hdrSlider.value + '%';
+      sharpVal.textContent = sharpSlider.value + '%';
+      brightVal.textContent = brightSlider.value + '%';
+
+      if (!hasImage) return;
+
+      const scale = Math.min(2, 3000 / img.width);
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+
+      const h = Number(hdrSlider.value) / 100;
+      const s = Number(sharpSlider.value) / 100;
+      const b = Number(brightSlider.value);
+
+      ctx.save();
+      ctx.filter = `contrast(${100 + h * 35}%) saturate(${100 + h * 40}%) brightness(${100 + b + h * 6}%)`;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      ctx.restore();
+
+      if (s > 0) {
+        const temp = document.createElement('canvas');
+        temp.width = canvas.width;
+        temp.height = canvas.height;
+        const tctx = temp.getContext('2d');
+        tctx.drawImage(canvas, 0, 0);
+
+        ctx.save();
+        ctx.globalAlpha = s * 0.35;
+        ctx.filter = 'contrast(145%)';
+        ctx.drawImage(temp, 0, 0);
+        ctx.restore();
+      }
+    }
+
+    [hdrSlider, sharpSlider, brightSlider].forEach((el) => {
+      el.addEventListener('input', render);
+    });
+
+    resetBtn.addEventListener('click', () => {
+      hdrSlider.value = 65;
+      sharpSlider.value = 50;
+      brightSlider.value = 5;
+      render();
+    });
+
+    downloadBtn.addEventListener('click', () => {
+      if (!hasImage) {
+        alert('पहले कोई फ़ोटो चुनें।');
+        return;
+      }
+      const link = document.createElement('a');
+      link.download = 'hdr-photo.png';
+      link.href = canvas.toDataURL('image/png', 1.0);
+      link.click();
+    });
+  </script>
+</body>
+</html>
